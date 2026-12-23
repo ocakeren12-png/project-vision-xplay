@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdn.cloudflare.steamstatic.com https://images.unsplash.com https://shared.fastly.steamstatic.com https://store-images.s-microsoft.com; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https:; connect-src 'self' https:">
+  <title>XPlay</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <aside class="sidebar">
+    <button class="brand" data-page="library" aria-label="XPlay home">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="116" fill="#0a0d0b"/><path d="M256 76c-99 0-180 81-180 180 0 73 44 136 107 164l73-73 73 73c63-28 107-91 107-164 0-99-81-180-180-180zm0 62c40 0 76 21 96 53l-96 96-96-96c20-32 56-53 96-53zm-118 118 96 96-42 42c-44-26-74-73-76-126 0-4 0-8 1-12h21zm215 0h21c1 4 1 8 1 12-2 53-32 100-76 126l-42-42 96-96z" fill="#42e17a"/></svg>
+      <span>XPLAY</span>
+    </button>
+    <nav>
+      <button class="nav-item active" data-page="library"><span class="nav-icon">▦</span><span>Library</span></button>
+      <button class="nav-item" data-page="store"><span class="nav-icon">⌑</span><span>Discover</span></button>
+      <button class="nav-item" data-page="accounts"><span class="nav-icon">◎</span><span>Accounts</span><b id="account-count">0</b></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item" data-page="modules"><span class="nav-icon">◇</span><span>Modules</span></button>
+      <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
+      <button class="profile" data-page="accounts"><span class="avatar">XP</span><span><strong>Local profile</strong><small>Offline</small></span></button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="page-heading">
+        <p id="eyebrow">XPLAY LIBRARY</p>
+        <h1 id="page-title">My games</h1>
+      </div>
+      <div class="top-actions">
+        <label class="search">
+          <span>⌕</span>
+          <input id="search" type="search" placeholder="Search library" autocomplete="off">
+        </label>
+        <button class="icon-btn" id="sync-btn" title="Sync library">↻</button>
+      </div>
+    </header>
+
+    <div id="content" class="content"></div>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+  <dialog id="game-dialog">
+    <button class="dialog-close" id="dialog-close" aria-label="Close">×</button>
+    <div id="dialog-content"></div>
+  </dialog>
+  <script src="./app.js"></script>
+</body>
+</html>

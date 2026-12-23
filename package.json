@@ -1,0 +1,78 @@
+{
+  "name": "project-vision-xplay",
+  "version": "1.0.0",
+  "description": "A premium cross-platform gaming library that unifies Xbox, Steam, Epic, GOG, Ubisoft Connect, and EA App.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron --no-sandbox .",
+    "test": "node --test tests/*.test.js",
+    "dist:linux": "electron-builder --linux AppImage deb",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist": "electron-builder -mwl"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ocakeren12-png/project-vision-xplay.git"
+  },
+  "keywords": [],
+  "author": {
+    "name": "XPlay",
+    "email": "xplay@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ocakeren12-png/project-vision-xplay/issues"
+  },
+  "homepage": "https://github.com/ocakeren12-png/project-vision-xplay#readme",
+  "build": {
+    "appId": "com.xplay.desktop",
+    "productName": "XPlay",
+    "icon": "assets/xplay-symbol.svg",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "icon": "assets/xplay-symbol.svg"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/xplay-symbol.svg"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.games",
+      "icon": "assets/xplay-symbol.svg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "electron-store": "^12.0.0"
+  }
+}
