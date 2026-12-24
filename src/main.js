@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { exec } = require('child_process');
+const { discoverLibrary, steamRoots, epicManifestRoots, gogRoots } = require('./library');
 
 const statePath = path.join(app.getPath('userData'), 'xplay-state.json');
 
@@ -25,7 +25,17 @@ const defaultState = {
 };
 
 function readState() {
-  try { return { ...defaultState, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    const saved = parsed && typeof parsed === 'object' ? parsed : {};
+    return {
+      ...defaultState,
+      ...saved,
+      accounts: { ...defaultState.accounts, ...saved.accounts },
+      lastPlayed: { ...defaultState.lastPlayed, ...saved.lastPlayed },
+      modules: { ...defaultState.modules, ...saved.modules }
+    };
+  }
   catch { return structuredClone(defaultState); }
 }
 
@@ -35,61 +45,56 @@ function writeState(state) {
   return state;
 }
 
-function findExisting(paths) {
-  return paths.map(p => p.replace('%USERPROFILE%', os.homedir())).find(p => fs.existsSync(p));
-}
-
 function detectPlatforms() {
   const home = os.homedir();
+  const steam = steamRoots();
+  const epic = epicManifestRoots().filter(candidate => fs.existsSync(candidate));
+  const gog = gogRoots();
+  const library = discoverLibrary();
   const candidates = {
-    steam: [
-      path.join(home, '.steam/steam'), path.join(home, '.local/share/Steam'),
-      path.join(home, 'Library/Application Support/Steam'), path.join(home, 'AppData/Local/Steam')
-    ],
-    epic: [
-      path.join(home, '.config/legendary'), path.join(home, 'AppData/Local/EpicGamesLauncher/Saved'),
-      path.join(home, 'Library/Application Support/Epic')
-    ],
-    gog: [
-      path.join(home, 'AppData/Local/GOG.com/Galaxy'), path.join(home, 'Library/Application Support/GOG.com/Galaxy')
-    ],
+    steam,
+    epic,
+    gog,
     ubisoft: [
-      path.join(home, 'AppData/Local/Ubisoft'), path.join(home, 'Library/Application Support/Ubisoft')
-    ],
+      path.join(home, 'AppData/Local/Ubisoft Game Launcher'),
+      path.join(home, 'Library/Application Support/Ubisoft Game Launcher'),
+      path.join(home, '.local/share/Ubisoft Game Launcher')
+    ].filter(fs.existsSync),
     ea: [
-      path.join(home, 'AppData/Local/Electronic Arts'), path.join(home, 'Library/Application Support/Electronic Arts')
-    ],
+      path.join(home, 'AppData/Local/EA Desktop'),
+      path.join(home, 'Library/Application Support/EA Desktop'),
+      path.join(home, '.local/share/EA Desktop')
+    ].filter(fs.existsSync),
     xbox: [
-      path.join(home, 'XboxGames'), path.join(home, 'AppData/Local/Packages'),
+      path.join(home, 'XboxGames'), path.join(home, 'AppData/Local/Packages/Microsoft.GamingApp_8wekyb3d8bbwe'),
       path.join(home, 'Library/Application Support/Microsoft/Xbox')
-    ]
+    ].filter(fs.existsSync)
   };
   const result = {};
   for (const [name, pathsToCheck] of Object.entries(candidates)) {
-    const found = findExisting(pathsToCheck);
-    result[name] = { detected: Boolean(found), path: found || null };
+    result[name] = {
+      detected: pathsToCheck.length > 0,
+      paths: pathsToCheck,
+      gameCount: library.filter(game => game.platform === name).length
+    };
   }
   return result;
 }
 
 async function launchGame(game) {
-  const state = readState();
-  state.lastPlayed[game.id] = new Date().toISOString();
-  writeState(state);
-  const target = game.launchTarget;
+  const installed = discoverLibrary().find(candidate => candidate.id === game?.id);
+  if (!installed) return { ok: false, error: 'This game is not present in the local installed-game manifests.' };
+  const target = installed.launchTarget;
   if (!target) return { ok: false, error: 'No launch target is configured for this title.' };
-  if (game.platform === 'steam' && /^([0-9]+)$/.test(target)) {
-    const url = `steam://rungameid/${target}`;
-    await shell.openExternal(url);
-    return { ok: true, launch: url };
-  }
-  if (fs.existsSync(target)) {
-    const child = require('child_process').spawn(target, [], { detached: true, stdio: 'ignore', shell: process.platform === 'win32' });
-    child.unref();
-    return { ok: true, launch: target };
+  if (!/^(steam|com\.epicgames\.launcher|goggalaxy):\/\//.test(target)) {
+    return { ok: false, error: 'The installed game has no supported official launcher target.' };
   }
   await shell.openExternal(target);
-  return { ok: true, launch: target };
+  const lastPlayed = new Date().toISOString();
+  const state = readState();
+  state.lastPlayed[installed.id] = lastPlayed;
+  writeState(state);
+  return { ok: true, launch: target, lastPlayed };
 }
 
 function createWindow() {
@@ -123,41 +128,35 @@ function createWindow() {
 ipcMain.handle('xplay:get-state', () => readState());
 ipcMain.handle('xplay:save-state', (_event, state) => writeState({ ...readState(), ...state }));
 ipcMain.handle('xplay:detect-platforms', () => detectPlatforms());
-ipcMain.handle('xplay:connect-account', (_event, platform) => {
-  const state = readState();
-  state.accounts[platform] = {
-    connected: false,
-    pending: true,
-    method: 'Official OAuth/browser sign-in',
-    updatedAt: new Date().toISOString()
-  };
-  writeState(state);
-  return state;
+ipcMain.handle('xplay:get-library', () => {
+  const modules = readState().modules;
+  return discoverLibrary().filter(game => modules[game.platform]?.enabled !== false);
 });
-ipcMain.handle('xplay:disconnect-account', (_event, platform) => {
-  const state = readState();
-  delete state.accounts[platform];
-  writeState(state);
-  return state;
+ipcMain.handle('xplay:open-account-page', (_event, platform) => {
+  const pages = {
+    xbox: 'https://account.microsoft.com/',
+    steam: 'https://store.steampowered.com/login/',
+    epic: 'https://www.epicgames.com/id/login',
+    gog: 'https://auth.gog.com/auth',
+    ubisoft: 'https://account.ubisoft.com/',
+    ea: 'https://myaccount.ea.com/'
+  };
+  if (!pages[platform]) throw new Error('Unsupported platform');
+  return shell.openExternal(pages[platform]);
+});
+ipcMain.handle('xplay:open-store', (_event, platform) => {
+  const pages = {
+    xbox: 'https://www.xbox.com/games',
+    steam: 'https://store.steampowered.com/',
+    epic: 'https://store.epicgames.com/',
+    gog: 'https://www.gog.com/',
+    ubisoft: 'https://store.ubisoft.com/',
+    ea: 'https://www.ea.com/games'
+  };
+  if (!pages[platform]) throw new Error('Unsupported platform');
+  return shell.openExternal(pages[platform]);
 });
 ipcMain.handle('xplay:launch-game', (_event, game) => launchGame(game));
-ipcMain.handle('xplay:check-online', async (_event, platform) => {
-  const endpoints = {
-    xbox: 'https://www.xbox.com',
-    steam: 'https://store.steampowered.com',
-    epic: 'https://store.epicgames.com',
-    gog: 'https://www.gog.com',
-    ubisoft: 'https://www.ubisoft.com',
-    ea: 'https://www.ea.com'
-  };
-  try {
-    const response = await fetch(endpoints[platform] || endpoints.steam, { method: 'HEAD' });
-    return { ok: response.ok, status: response.status };
-  } catch (error) {
-    return { ok: false, error: error.message };
-  }
-});
-ipcMain.handle('xplay:open-external', (_event, url) => shell.openExternal(url));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -6,7 +6,7 @@
 
 **One Library. Every Platform.**
 
-XPlay is an independent cross-platform gaming library for Windows, macOS and Linux. It combines Xbox, Steam, Epic Games, GOG, Ubisoft Connect and EA App into a unified interface with local installation detection, account connection status, subscriptions, launch requests and an extensible integration core.
+XPlay is an independent desktop library for Windows, macOS and Linux. It currently imports installed-game manifests from Steam, Epic Games/Legendary and GOG, then hands launch requests back to those official clients. Other platform tiles are explicitly detection-only; there are no sample games or invented ownership/subscription records.
 
 <p align="center">
   <img src="docs/xplay-library.png" alt="XPlay library interface" width="900">
@@ -15,13 +15,11 @@ XPlay is an independent cross-platform gaming library for Windows, macOS and Lin
 ## Features
 
 - Unified library with search, platform filters and game details
-- Local platform and installation detection
-- Xbox, Steam, Epic, GOG, Ubisoft and EA module architecture
-- Account connection workflow and persistent local state
-- Subscription and ownership indicators
-- Platform launch request handling
-- Discover/store view and integration modules
-- Wine/Proton compatibility preferences
+- Installed-game discovery from Steam `appmanifest_*.acf`, Epic `.item` / Legendary `installed.json`, and GOG `goggame-*.info`
+- Real install-directory checks; incomplete Epic entries and missing install folders are excluded
+- Steam, Epic and GOG official-launcher handoff for discovered installs
+- Official account/store pages opened externally; XPlay never stores passwords or reports authentication success
+- Persistent module activation and last-launch state
 - Native Electron desktop application
 - Original XPlay branding and application icon
 
@@ -29,42 +27,35 @@ XPlay is an independent cross-platform gaming library for Windows, macOS and Lin
 
 | Platform | Implemented | Authentication and online services |
 |---|---|---|
-| Xbox | Local detection, metadata, launch protocol, account status | Official Microsoft/Xbox authentication and Xbox services are not credential-implemented in this release |
-| Steam | Local detection, Steam AppID launch, account status | Steamworks presence, friends and achievements require the official Steam client and platform SDK |
-| Epic | Local detection, launcher protocol, account status | Account sign-in requires Epic's official OAuth flow |
-| GOG | Local detection, GOG Galaxy protocol, account status | OAuth and Galaxy APIs require official credentials and a completed integration |
-| Ubisoft | Local detection, launcher protocol, account status | Ubisoft Connect OAuth and services require the official client |
-| EA | Local detection, launcher protocol, account status | EA/EA Play sign-in requires the official EA OAuth flow |
+| Steam | Reads installed app manifests and library folders; launches via `steam://rungameid/<id>` | No XPlay Steam Web API/OAuth, Steamworks, presence or friends integration |
+| Epic / Legendary | Reads Epic `.item` manifests and Legendary installed-game metadata; launches through Epic URI | No Epic OAuth, entitlement API or online services integration |
+| GOG | Reads local `goggame-*.info` manifests; opens GOG Galaxy game URI | No GOG account, cloud save or entitlement API integration |
+| Xbox | Limited local path detection only | No Xbox library, entitlement, Gaming Runtime or Xbox Live integration |
+| Ubisoft Connect | Limited local path detection only | No installed-game catalog, Ubisoft+ entitlement or online integration |
+| EA App | Limited local path detection only | No installed-game catalog, EA Play entitlement or online integration |
 
 XPlay does not bypass DRM, anti-cheat, ownership checks or proprietary authentication.
 
 ## Subscription information
 
-The interface distinguishes direct ownership, temporary subscription access and bundled catalog access. Xbox Game Pass, EA Play and Ubisoft+ entries are metadata indicators only in this release. Actual entitlement must be verified through the corresponding official account service.
+XPlay does not determine ownership or subscription access. Game Pass, EA Play and Ubisoft+ entitlement recognition is not implemented; no game is labeled owned or subscription-accessible without a verified API.
 
 ## Online services architecture
 
-The service architecture separates network capability checks from official platform authentication. It supports:
-
-- Platform endpoint reachability checks
-- Per-module online capability reporting
-- Local account state and errors
-- Launch and session handoff
-- Future official OAuth, presence, achievements, cloud save and matchmaking adapters
-
-It does not claim universal multiplayer compatibility. Games may require official clients, dedicated services, anti-cheat support or platform-specific runtimes.
+Online authentication, presence, achievements, cloud saves, invitations, lobbies and matchmaking are not implemented. Supported launch handoff leaves those functions to the platform's official client and the game. There is no generic online-compatibility check that can establish a game's multiplayer support.
 
 ## Compatibility
 
-Windows is the primary native target. macOS support depends on the platform and game. Linux supports native launch protocols and Wine/Proton launch configuration, but XBox Gaming Runtime, anti-cheat and game-specific support must be verified per title. XPlay does not reproduce Wine or Proton and does not promise compatibility for every Windows title.
+The installed-manifest adapters are shared across operating systems but only see files available to the current user. Steam and Epic URIs need their matching clients installed. GOG launch handoff needs Galaxy registered. Xbox Gaming Runtime, anti-cheat and game-specific Wine/Proton compatibility are not provided by XPlay.
 
 ## Installation
 
 Download the appropriate file from the latest GitHub release:
 
 - Windows: `.exe`
-- macOS: `.dmg`
 - Linux: `.AppImage` or `.deb`
+
+The v1.0.1 release contains the Windows and Linux installers. A macOS `.dmg` has not been built or tested and is not included.
 
 On Linux AppImage:
 
@@ -119,18 +110,19 @@ Xodus is GPL-3.0. This release is independent and MIT-licensed, without reused X
 
 ## Known limitations
 
-- OAuth account sessions are not completed by this release
-- No proprietary entitlement or package download implementation
-- Store discovery is application metadata, not a purchase backend
-- Platform libraries are not fully populated from live official APIs
-- Game launch support depends on official clients or OS handlers
-- Actual achievements, friends, cloud saves and matchmaking require platform SDK/OAuth integrations
+- Only Steam, Epic/Legendary and GOG local game manifests are imported
+- Xbox, Ubisoft and EA app libraries are not imported
+- Account OAuth, ownership/subscription entitlements and game downloads are not implemented
+- Store view opens official storefront websites; it is not an in-app catalog or purchase flow
+- Achievements, friends, presence, cloud saves and matchmaking are not implemented by XPlay
+- Games with missing or nonstandard launcher manifests will not appear
+- macOS and Windows runtime behavior needs target-device testing
 
 ## Testing
 
 Executed locally:
 
-- Node structural tests
+- Node tests with temporary Steam, Epic and GOG manifest fixtures
 - Electron application startup check
 - Linux packaging build
 

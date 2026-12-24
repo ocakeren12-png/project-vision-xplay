@@ -1,6 +1,6 @@
 {
   "name": "project-vision-xplay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A premium cross-platform gaming library that unifies Xbox, Steam, Epic, GOG, Ubisoft Connect, and EA App.",
   "main": "src/main.js",
   "scripts": {
